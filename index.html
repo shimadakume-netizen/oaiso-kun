@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>おあいそ君｜居酒屋わりかんルーレット</title>
+<meta name="description" content="値段と人数を入れるだけで割り勘を自動計算。端数はルーレットで当たった人が払う、居酒屋テイストのわりかんアプリ。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏮</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --wood:#4a3222;
+    --wood2:#5d4130;
+    --indigo:#22314e;
+    --shu:#c0392b;      /* 朱色 */
+    --shu-deep:#96281b;
+    --paper:#f6eedd;    /* 和紙 */
+    --paper2:#efe3c8;
+    --sumi:#2b2118;     /* 墨 */
+    --gold:#c9a24b;
+    --lantern:#ffb347;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:"Noto Sans JP",sans-serif;
+    color:var(--sumi);
+    min-height:100svh;
+    /* 木目の壁 */
+    background:
+      repeating-linear-gradient(90deg, rgba(0,0,0,.09) 0 2px, transparent 2px 90px),
+      repeating-linear-gradient(180deg, rgba(255,255,255,.03) 0 3px, transparent 3px 26px),
+      linear-gradient(180deg,#3d2a1c 0%,#4a3222 40%,#3a2818 100%);
+    padding-bottom:60px;
+    overflow-x:hidden;
+  }
+  .fude{font-family:"Yuji Syuku",serif}
+
+  /* ===== のれん ===== */
+  .noren{
+    position:relative;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 calc(20% - 3px), #3d2a1c calc(20% - 3px) 20%),
+      linear-gradient(180deg,#2c3e63 0%,var(--indigo) 100%);
+    padding:26px 10px 34px;
+    text-align:center;
+    box-shadow:0 6px 18px rgba(0,0,0,.45);
+    /* すそのカット */
+    -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 14px) no-repeat,
+      radial-gradient(circle at 10% 100%, transparent 12px, #000 13px) bottom/20% 28px repeat-x;
+            mask:linear-gradient(#000 0 0) top/100% calc(100% - 14px) no-repeat,
+      radial-gradient(circle at 10% 100%, transparent 12px, #000 13px) bottom/20% 28px repeat-x;
+  }
+  .noren .lanterns{font-size:26px;letter-spacing:.4em;margin-bottom:6px;text-shadow:0 0 18px rgba(255,179,71,.8)}
+  .noren h1{
+    color:#f6eedd;
+    font-size:clamp(34px,9vw,56px);
+    font-weight:400;
+    letter-spacing:.14em;
+    text-shadow:0 2px 8px rgba(0,0,0,.5);
+  }
+  .noren p{color:#c9d4ea;font-size:12px;letter-spacing:.28em;margin-top:6px}
+
+  /* ===== 全体レイアウト ===== */
+  .container{max-width:520px;margin:0 auto;padding:26px 16px 0}
+
+  /* ===== お品書き（入力カード） ===== */
+  .card{
+    background:
+      radial-gradient(600px 200px at 50% -60px, rgba(201,162,75,.12), transparent 70%),
+      linear-gradient(180deg,var(--paper) 0%,var(--paper2) 100%);
+    border-radius:10px;
+    border:3px solid var(--sumi);
+    box-shadow:0 10px 26px rgba(0,0,0,.4), inset 0 0 0 2px rgba(201,162,75,.5);
+    padding:24px 20px 26px;
+    margin-bottom:26px;
+    position:relative;
+  }
+  .card::before{
+    content:"お品書き";
+    position:absolute;top:-14px;left:50%;transform:translateX(-50%);
+    background:var(--shu);color:#fff;
+    font-family:"Yuji Syuku",serif;font-size:14px;letter-spacing:.3em;
+    padding:4px 18px 3px;border-radius:4px;
+    box-shadow:0 3px 8px rgba(0,0,0,.35);
+    white-space:nowrap;
+  }
+  .field{margin-bottom:18px}
+  .field label{
+    display:flex;align-items:center;gap:8px;
+    font-weight:900;font-size:14px;margin-bottom:8px;letter-spacing:.06em;
+  }
+  .field label .mark{
+    background:var(--indigo);color:#fff;border-radius:4px;
+    font-family:"Yuji Syuku",serif;font-size:12px;padding:3px 8px;letter-spacing:.15em;
+  }
+  .field input[type=number]{
+    width:100%;
+    font-size:24px;font-weight:900;color:var(--sumi);
+    background:#fffdf6;
+    border:2px solid #b6a888;border-radius:8px;
+    padding:12px 14px;
+    font-family:"Noto Sans JP",sans-serif;
+  }
+  .field input[type=number]:focus{outline:3px solid rgba(192,57,43,.35);border-color:var(--shu)}
+  .ninzu{display:flex;align-items:center;gap:10px}
+  .ninzu input{text-align:center;flex:1}
+  .stepper{
+    width:56px;height:56px;flex-shrink:0;
+    font-size:26px;font-weight:900;color:var(--paper);
+    background:linear-gradient(180deg,var(--wood2),var(--wood));
+    border:2px solid var(--sumi);border-radius:8px;cursor:pointer;
+    box-shadow:0 3px 0 var(--sumi);
+    transition:transform .08s;
+  }
+  .stepper:active{transform:translateY(2px);box-shadow:0 1px 0 var(--sumi)}
+
+  /* ===== お会計（結果） ===== */
+  .kekka{
+    display:none;
+    background:linear-gradient(180deg,#233754,var(--indigo));
+    border-radius:10px;border:3px solid var(--sumi);
+    box-shadow:0 10px 26px rgba(0,0,0,.4);
+    padding:22px 20px;margin-bottom:26px;color:var(--paper);
+    text-align:center;position:relative;
+  }
+  .kekka.show{display:block;animation:pop .35s ease}
+  @keyframes pop{0%{transform:scale(.94);opacity:0}100%{transform:scale(1);opacity:1}}
+  .kekka .title{font-family:"Yuji Syuku",serif;font-size:15px;letter-spacing:.3em;color:var(--gold);margin-bottom:10px}
+  .kekka .hitori{font-size:14px;font-weight:700;color:#c9d4ea}
+  .kekka .hitori b{
+    font-size:clamp(34px,9vw,44px);color:#fff;
+    font-family:"Noto Sans JP",sans-serif;letter-spacing:.02em;margin:0 4px;
+  }
+  .kekka .hasu{
+    margin-top:12px;padding-top:12px;border-top:1px dashed rgba(246,238,221,.3);
+    font-size:14px;font-weight:700;
+  }
+  .kekka .hasu .en{color:var(--lantern);font-size:20px;font-weight:900}
+  .kekka .kiri{color:#9fe6a0;font-weight:900;font-size:15px;margin-top:12px;padding-top:12px;border-top:1px dashed rgba(246,238,221,.3)}
+
+  /* ===== ルーレット ===== */
+  .roulette{
+    display:none;
+    background:
+      radial-gradient(500px 180px at 50% -40px, rgba(192,57,43,.15), transparent 70%),
+      linear-gradient(180deg,var(--paper) 0%,var(--paper2) 100%);
+    border-radius:10px;border:3px solid var(--sumi);
+    box-shadow:0 10px 26px rgba(0,0,0,.4), inset 0 0 0 2px rgba(201,162,75,.5);
+    padding:26px 20px;margin-bottom:26px;text-align:center;position:relative;
+  }
+  .roulette.show{display:block;animation:pop .35s ease}
+  .roulette::before{
+    content:"運命の端数ルーレット";
+    position:absolute;top:-14px;left:50%;transform:translateX(-50%);
+    background:var(--shu);color:#fff;
+    font-family:"Yuji Syuku",serif;font-size:14px;letter-spacing:.2em;
+    padding:4px 16px 3px;border-radius:4px;
+    box-shadow:0 3px 8px rgba(0,0,0,.35);
+    white-space:nowrap;
+  }
+  .roulette .setsumei{font-size:13px;font-weight:700;margin:4px 0 14px}
+  .roulette .setsumei .en{color:var(--shu);font-size:17px;font-weight:900}
+  .names{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+  .names input{
+    width:100%;font-size:15px;font-weight:700;
+    background:#fffdf6;border:2px solid #b6a888;border-radius:8px;
+    padding:10px 12px;font-family:"Noto Sans JP",sans-serif;
+  }
+  .names input:focus{outline:3px solid rgba(192,57,43,.35);border-color:var(--shu)}
+
+  .wheel-box{position:relative;width:min(300px,78vw);margin:6px auto 16px}
+  .wheel-box canvas{width:100%;height:auto;display:block;filter:drop-shadow(0 8px 16px rgba(0,0,0,.3))}
+  .pointer{
+    position:absolute;top:-6px;left:50%;transform:translateX(-50%);
+    width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;
+    border-top:24px solid var(--shu);
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));
+    z-index:2;
+  }
+  .btn-spin{
+    font-family:"Yuji Syuku",serif;
+    font-size:22px;letter-spacing:.2em;color:#fff;
+    background:linear-gradient(180deg,#d64a3a,var(--shu-deep));
+    border:3px solid var(--sumi);border-radius:999px;
+    padding:14px 44px;cursor:pointer;
+    box-shadow:0 5px 0 var(--sumi), 0 10px 20px rgba(0,0,0,.3);
+    transition:transform .1s;
+  }
+  .btn-spin:active{transform:translateY(3px);box-shadow:0 2px 0 var(--sumi)}
+  .btn-spin:disabled{opacity:.55;cursor:not-allowed}
+
+  .atari{
+    display:none;margin-top:18px;padding:18px 14px;
+    background:#fffdf6;border:3px dashed var(--shu);border-radius:10px;
+  }
+  .atari.show{display:block;animation:atari-in .5s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes atari-in{0%{transform:scale(.6) rotate(-4deg);opacity:0}100%{transform:scale(1) rotate(0)}}
+  .atari .omedeto{font-family:"Yuji Syuku",serif;font-size:15px;letter-spacing:.2em;color:var(--shu);margin-bottom:6px}
+  .atari .name{font-size:clamp(24px,7vw,32px);font-weight:900;margin-bottom:8px}
+  .atari .uchiwake{font-size:13.5px;font-weight:700;line-height:1.9}
+  .atari .uchiwake b{color:var(--shu);font-size:17px}
+
+  /* ===== 下部の提灯かざり ===== */
+  .footer-deco{text-align:center;margin-top:8px;font-size:22px;letter-spacing:.6em;opacity:.9;text-shadow:0 0 16px rgba(255,179,71,.7)}
+  .footer-note{text-align:center;color:#cbb9a4;font-size:11px;letter-spacing:.2em;margin-top:10px}
+
+  /* 数字入力のスピンボタン非表示（見た目すっきり） */
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  input[type=number]{-moz-appearance:textfield;appearance:textfield}
+</style>
+</head>
+<body>
+
+<!-- のれん -->
+<header class="noren">
+  <div class="lanterns">🏮🏮🏮</div>
+  <h1 class="fude">おあいそ君</h1>
+  <p>― 居酒屋わりかんルーレット ―</p>
+</header>
+
+<main class="container">
+
+  <!-- 入力 -->
+  <section class="card">
+    <div class="field">
+      <label><span class="mark fude">会計</span>お会計はいくら？</label>
+      <input type="number" id="total" inputmode="numeric" min="0" placeholder="例：10850" aria-label="合計金額（円）">
+    </div>
+    <div class="field" style="margin-bottom:0">
+      <label><span class="mark fude">人数</span>何名さま？</label>
+      <div class="ninzu">
+        <button class="stepper" id="minus" aria-label="人数を減らす">−</button>
+        <input type="number" id="people" inputmode="numeric" min="2" max="30" value="2" aria-label="人数">
+        <button class="stepper" id="plus" aria-label="人数を増やす">＋</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 結果 -->
+  <section class="kekka" id="kekka" aria-live="polite">
+    <p class="title fude">〜 お会計 〜</p>
+    <p class="hitori">お一人さま <b id="perAmount">0</b> 円</p>
+    <div class="hasu" id="hasuBox">
+      端数 <span class="en" id="remAmount">0</span> 円 は…<br>下のルーレットで決めましょう🎯
+    </div>
+    <div class="kiri" id="kiriBox" style="display:none">🍻 キリよく割り切れました！ルーレットの出番なし！</div>
+  </section>
+
+  <!-- ルーレット -->
+  <section class="roulette" id="roulette">
+    <p class="setsumei">端数 <span class="en" id="remAmount2">0</span>円 を払う"運命の一人"を決めます。<br>お名前をどうぞ（空欄なら「◯番さん」になります）</p>
+    <div class="names" id="names"></div>
+    <div class="wheel-box">
+      <div class="pointer"></div>
+      <canvas id="wheel" width="600" height="600"></canvas>
+    </div>
+    <button class="btn-spin fude" id="spin">回す！</button>
+
+    <div class="atari" id="atari">
+      <p class="omedeto fude">🎯 運命のご指名 🎯</p>
+      <p class="name" id="atariName"></p>
+      <p class="uchiwake" id="atariDetail"></p>
+    </div>
+  </section>
+
+  <div class="footer-deco">🏮🍺🏮</div>
+  <p class="footer-note">本日もご来店ありがとうございます</p>
+</main>
+
+<script>
+  const totalEl = document.getElementById('total');
+  const peopleEl = document.getElementById('people');
+  const kekka = document.getElementById('kekka');
+  const perAmount = document.getElementById('perAmount');
+  const remAmount = document.getElementById('remAmount');
+  const remAmount2 = document.getElementById('remAmount2');
+  const hasuBox = document.getElementById('hasuBox');
+  const kiriBox = document.getElementById('kiriBox');
+  const rouletteSec = document.getElementById('roulette');
+  const namesBox = document.getElementById('names');
+  const wheel = document.getElementById('wheel');
+  const ctx = wheel.getContext('2d');
+  const spinBtn = document.getElementById('spin');
+  const atari = document.getElementById('atari');
+  const atariName = document.getElementById('atariName');
+  const atariDetail = document.getElementById('atariDetail');
+
+  const COLORS = ['#c0392b','#22314e','#2e6e4e','#8a5a2b']; // 朱・紺・深緑・茶
+  let per = 0, rem = 0, angle = 0, spinning = false;
+
+  const yen = n => n.toLocaleString('ja-JP');
+
+  function getNames(){
+    const n = clampPeople();
+    const inputs = [...namesBox.querySelectorAll('input')];
+    return Array.from({length:n},(_,i)=>{
+      const v = inputs[i] ? inputs[i].value.trim() : '';
+      return v || `${i+1}番さん`;
+    });
+  }
+
+  function clampPeople(){
+    let n = parseInt(peopleEl.value,10);
+    if(isNaN(n)) n = 2;
+    n = Math.max(2, Math.min(30, n));
+    return n;
+  }
+
+  function renderNames(){
+    const n = clampPeople();
+    const old = [...namesBox.querySelectorAll('input')].map(i=>i.value);
+    namesBox.innerHTML = '';
+    for(let i=0;i<n;i++){
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.placeholder = `メンバー${i+1}（例：たなか）`;
+      inp.maxLength = 10;
+      if(old[i]) inp.value = old[i];
+      inp.addEventListener('input', drawWheel);
+      namesBox.appendChild(inp);
+    }
+  }
+
+  function drawWheel(){
+    const names = getNames();
+    const n = names.length;
+    const cx = 300, cy = 300, r = 290;
+    ctx.clearRect(0,0,600,600);
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(angle);
+    for(let i=0;i<n;i++){
+      const a0 = (i/n)*Math.PI*2 - Math.PI/2;
+      const a1 = ((i+1)/n)*Math.PI*2 - Math.PI/2;
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.arc(0,0,r,a0,a1);
+      ctx.closePath();
+      ctx.fillStyle = COLORS[i % COLORS.length];
+      // 隣どうし同色になる時はズラす
+      if(n % COLORS.length === 1 && i === n-1) ctx.fillStyle = COLORS[1];
+      ctx.fill();
+      ctx.strokeStyle = '#f6eedd';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      // 名前
+      ctx.save();
+      ctx.rotate((a0+a1)/2);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#fff';
+      ctx.font = "900 " + (n>8? 22 : 28) + "px 'Noto Sans JP', sans-serif";
+      ctx.fillText(names[i].slice(0,6), r-18, 9);
+      ctx.restore();
+    }
+    ctx.restore();
+    // 中央の飾り
+    ctx.beginPath();
+    ctx.arc(cx,cy,54,0,Math.PI*2);
+    ctx.fillStyle = '#f6eedd';
+    ctx.fill();
+    ctx.strokeStyle = '#2b2118';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = '#c0392b';
+    ctx.font = "44px 'Yuji Syuku', serif";
+    ctx.textAlign = 'center';
+    ctx.fillText('宴', cx, cy+15);
+  }
+
+  function calc(){
+    const total = parseInt(totalEl.value,10);
+    const n = clampPeople();
+    atari.classList.remove('show');
+    if(isNaN(total) || total <= 0){
+      kekka.classList.remove('show');
+      rouletteSec.classList.remove('show');
+      return;
+    }
+    per = Math.floor(total/n);
+    rem = total % n;
+    perAmount.textContent = yen(per);
+    kekka.classList.add('show');
+    if(rem > 0){
+      remAmount.textContent = yen(rem);
+      remAmount2.textContent = yen(rem);
+      hasuBox.style.display = '';
+      kiriBox.style.display = 'none';
+      rouletteSec.classList.add('show');
+      renderNames();
+      drawWheel();
+    }else{
+      hasuBox.style.display = 'none';
+      kiriBox.style.display = '';
+      rouletteSec.classList.remove('show');
+    }
+  }
+
+  function spin(){
+    if(spinning) return;
+    spinning = true;
+    spinBtn.disabled = true;
+    atari.classList.remove('show');
+    const names = getNames();
+    const n = names.length;
+    const extraTurns = 5 + Math.random()*3;          // 5〜8回転
+    const targetAngle = angle + extraTurns*Math.PI*2 + Math.random()*Math.PI*2;
+    const start = angle;
+    const dur = 4200;
+    const t0 = performance.now();
+    let done = false;
+    function finish(){
+      if(done) return;
+      done = true;
+      spinning = false;
+      spinBtn.disabled = false;
+      angle = targetAngle;
+      drawWheel();
+      // ポインタ(真上)がどのセグメントか判定（真上基準の相対角）
+      const rel = ((-angle) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);
+      const idx = Math.floor(rel / (Math.PI*2/n)) % n;
+      const winner = names[idx];
+      atariName.textContent = `${winner} さん！`;
+      atariDetail.innerHTML =
+        `${winner}さん：<b>${yen(per+rem)}円</b>（端数${yen(rem)}円ぶん、ごちそうさまです🙏）<br>` +
+        `そのほかのみなさん：<b>${yen(per)}円</b> × ${n-1}名`;
+      atari.classList.add('show');
+    }
+    function frame(t){
+      if(done) return;
+      const p = Math.min((t-t0)/dur, 1);
+      const ease = 1 - Math.pow(1-p, 3);             // ease-out cubic
+      angle = start + (targetAngle-start)*ease;
+      drawWheel();
+      if(p < 1){
+        requestAnimationFrame(frame);
+      }else{
+        finish();
+      }
+    }
+    requestAnimationFrame(frame);
+    // 画面が裏に回ってアニメが止まっても、必ず結果を出す保険
+    setTimeout(finish, dur + 600);
+  }
+
+  totalEl.addEventListener('input', calc);
+  peopleEl.addEventListener('input', ()=>{ calc(); });
+  document.getElementById('plus').addEventListener('click', ()=>{ peopleEl.value = clampPeople()+1; calc(); });
+  document.getElementById('minus').addEventListener('click', ()=>{ peopleEl.value = clampPeople()-1; calc(); });
+  spinBtn.addEventListener('click', spin);
+
+  renderNames();
+  drawWheel();
+</script>
+
+</body>
+</html>
