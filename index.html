@@ -177,6 +177,8 @@
     padding:10px 12px;font-family:"Noto Sans JP",sans-serif;
   }
   .names input:focus{outline:3px solid rgba(192,57,43,.35);border-color:var(--shu)}
+  .stage-info{font-weight:900;font-size:14.5px;margin-bottom:10px;min-height:1.4em;line-height:1.8}
+  .stage-info b,.stage-info .picked{color:var(--shu)}
 
   .wheel-box{position:relative;width:min(300px,78vw);margin:6px auto 16px}
   .wheel-box canvas{width:100%;height:auto;display:block;filter:drop-shadow(0 8px 16px rgba(0,0,0,.3))}
@@ -268,6 +270,7 @@
   <section class="roulette" id="roulette">
     <p class="setsumei" id="rouletteDesc"></p>
     <div class="names" id="names"></div>
+    <p class="stage-info" id="stageInfo"></p>
     <div class="wheel-box">
       <div class="pointer"></div>
       <canvas id="wheel" width="600" height="600"></canvas>
@@ -299,12 +302,14 @@
   const wheel = document.getElementById('wheel');
   const ctx = wheel.getContext('2d');
   const spinBtn = document.getElementById('spin');
+  const stageInfo = document.getElementById('stageInfo');
   const atari = document.getElementById('atari');
   const atariName = document.getElementById('atariName');
   const atariDetail = document.getElementById('atariDetail');
 
   const COLORS = ['#c0392b','#22314e','#2e6e4e','#8a5a2b']; // 朱・紺・深緑・茶
   let base = 0, plusK = 0, coins = 0, angle = 0, spinning = false;
+  let game = null;   // ルーレット大会の進行状態（第一弾→第二弾）
 
   const yen = n => n.toLocaleString('ja-JP');
 
@@ -313,7 +318,7 @@
     const inputs = [...namesBox.querySelectorAll('input')];
     return Array.from({length:n},(_,i)=>{
       const v = inputs[i] ? inputs[i].value.trim() : '';
-      return v || `${i+1}番さん`;
+      return v || `${i+1}番`;
     });
   }
 
@@ -340,10 +345,14 @@
   }
 
   function drawWheel(){
-    const names = getNames();
-    const n = names.length;
+    const allNames = getNames();
+    // 進行中は「まだ決まっていない人」だけがルーレットに残る
+    const idxs = (game && game.phase !== 'done') ? candidateIdxs() : allNames.map((_,i)=>i);
+    const segNames = idxs.map(i=>allNames[i]);
+    const n = segNames.length;
     const cx = 300, cy = 300, r = 290;
     ctx.clearRect(0,0,600,600);
+    if(n === 0) return;
     ctx.save();
     ctx.translate(cx,cy);
     ctx.rotate(angle);
@@ -352,11 +361,11 @@
       const a1 = ((i+1)/n)*Math.PI*2 - Math.PI/2;
       ctx.beginPath();
       ctx.moveTo(0,0);
-      ctx.arc(0,0,r,a0,a1);
+      if(n === 1){ ctx.arc(0,0,r,0,Math.PI*2); } else { ctx.arc(0,0,r,a0,a1); }
       ctx.closePath();
       ctx.fillStyle = COLORS[i % COLORS.length];
       // 隣どうし同色になる時はズラす
-      if(n % COLORS.length === 1 && i === n-1) ctx.fillStyle = COLORS[1];
+      if(n % COLORS.length === 1 && i === n-1 && n > 1) ctx.fillStyle = COLORS[1];
       ctx.fill();
       ctx.strokeStyle = '#f6eedd';
       ctx.lineWidth = 3;
@@ -367,7 +376,7 @@
       ctx.textAlign = 'right';
       ctx.fillStyle = '#fff';
       ctx.font = "900 " + (n>8? 22 : 28) + "px 'Noto Sans JP', sans-serif";
-      ctx.fillText(names[i].slice(0,6), r-18, 9);
+      ctx.fillText(segNames[i].slice(0,6), r-18, 9);
       ctx.restore();
     }
     ctx.restore();
@@ -408,13 +417,13 @@
       const parts = [];
       if(plusK > 0) parts.push(`「+1,000円担当」`);
       if(coins > 0) parts.push(`小銭 <span class="en">${yen(coins)}</span>円 の担当`);
-      hasuBox.innerHTML = `${parts.join(' と ')}は…<br>下のルーレットで一発で決めましょう🎯`;
+      hasuBox.innerHTML = `${parts.join(' と ')}は…<br>下のルーレット大会で決めましょう🎯`;
       hasuBox.style.display = '';
       kiriBox.style.display = 'none';
       rouletteSec.classList.add('show');
-      rouletteDesc.innerHTML = `一回まわせば、<b>全員のお会計が一発で決まります</b>🎯<br>お名前をどうぞ（空欄なら「◯番さん」になります）`;
+      rouletteDesc.innerHTML = `ルーレットを回して、<b>全員のお会計を決めます</b>🎯<br>お名前をどうぞ（空欄なら「◯番さん」になります）`;
       renderNames();
-      drawWheel();
+      newGame();
     }else{
       hasuBox.style.display = 'none';
       kiriBox.style.display = '';
@@ -422,17 +431,116 @@
     }
   }
 
+  /* ===== ルーレット大会（第一弾：小銭 → 第二弾：+1,000円担当） ===== */
+  function newGame(){
+    game = { n: clampPeople(), coinsWinner: null, plus: new Set(), lucky: new Set(),
+             phase: (coins > 0 ? 'coins' : 'plus'), pickLucky: false, spinsLeft: 0 };
+    if(game.phase === 'plus') setupPlusPhase();
+    atari.classList.remove('show');
+    if(game.phase === 'done'){ showFinal(); } else { updateStage(''); }
+    drawWheel();
+  }
+
+  function candidateIdxs(){
+    const all = [...Array(game.n).keys()];
+    if(game.phase === 'coins') return all;
+    return all.filter(i => i !== game.coinsWinner && !game.plus.has(i) && !game.lucky.has(i));
+  }
+
+  function setupPlusPhase(){
+    // 小銭担当は第二弾には参加しない（もう役割があるので）
+    const m = game.n - (game.coinsWinner !== null ? 1 : 0);
+    if(plusK >= m){
+      candidateIdxs().forEach(i => game.plus.add(i));
+      game.phase = 'done';
+      return;
+    }
+    // 人数が少ない方を回して決める（回す回数の節約）
+    game.pickLucky = (m - plusK) < plusK;
+    game.spinsLeft = Math.min(plusK, m - plusK);
+    if(game.spinsLeft === 0) game.phase = 'done';
+  }
+
+  function updateStage(msg){
+    const head = msg ? `<span class="picked">${msg}</span><br>` : '';
+    if(game.phase === 'coins'){
+      stageInfo.innerHTML = head + `第一弾：小銭 <b>${yen(coins)}円</b> の担当を決めます！`;
+      spinBtn.textContent = '回す！';
+      spinBtn.style.display = '';
+    }else if(game.phase === 'plus'){
+      const what = game.pickLucky
+        ? `お安い方（${yen(base)}円）のラッキー担当✨`
+        : `+1,000円担当（${yen(base+1000)}円）`;
+      stageInfo.innerHTML = head + `${coins > 0 ? '第二弾' : '本日の勝負'}：${what}を決めます！（あと${game.spinsLeft}回）`;
+      spinBtn.textContent = '次を回す！';
+      spinBtn.style.display = '';
+    }
+  }
+
+  function handleResult(person){
+    const allNames = getNames();
+    if(game.phase === 'coins'){
+      game.coinsWinner = person;
+      if(plusK > 0){
+        game.phase = 'plus';   // 第二弾へ
+        setupPlusPhase();
+        if(game.phase !== 'done'){
+          updateStage(`小銭担当は ${allNames[person]} さん！🎯`);
+          drawWheel();
+          return;
+        }
+      }else{
+        game.phase = 'done';
+      }
+    }else if(game.phase === 'plus'){
+      (game.pickLucky ? game.lucky : game.plus).add(person);
+      game.spinsLeft--;
+      if(game.spinsLeft > 0){
+        updateStage(`${allNames[person]} さんは ${game.pickLucky ? 'ラッキー✨' : '+1,000円🎯'}！`);
+        drawWheel();
+        return;
+      }
+      // 残った人は反対側で自動確定
+      candidateIdxs().forEach(i => (game.pickLucky ? game.plus : game.lucky).add(i));
+      game.phase = 'done';
+    }
+    showFinal();
+  }
+
+  function showFinal(){
+    const allNames = getNames();
+    const amounts = allNames.map((_,i)=>{
+      let a = base;
+      if(game.plus.has(i)) a += 1000;
+      if(i === game.coinsWinner) a += coins;
+      return a;
+    });
+    stageInfo.innerHTML = '🎉 全員ぶん、決まりました！';
+    spinBtn.style.display = 'none';
+    atariName.textContent = (coins > 0 && game.coinsWinner !== null)
+      ? `${allNames[game.coinsWinner]} さん！` : 'お会計、確定！';
+    atariDetail.innerHTML = allNames.map((nm,i)=>{
+      const marks = [];
+      if(i === game.coinsWinner && coins > 0) marks.push('小銭担当🎯');
+      if(game.plus.has(i)) marks.push('+1,000円担当');
+      if(game.lucky.has(i)) marks.push('ラッキー✨');
+      return `${nm}さん：<b>${yen(amounts[i])}円</b>${marks.length?`（${marks.join('・')}）`:''}`;
+    }).join('<br>');
+    atari.classList.add('show');
+    drawWheel();
+  }
+
   function spin(){
-    if(spinning) return;
+    if(spinning || !game || game.phase === 'done') return;
+    const idxs = candidateIdxs();
+    if(idxs.length === 0) return;
     spinning = true;
     spinBtn.disabled = true;
-    atari.classList.remove('show');
-    const names = getNames();
-    const n = names.length;
+    const segCount = idxs.length;
     const extraTurns = 5 + Math.random()*3;          // 5〜8回転
     const targetAngle = angle + extraTurns*Math.PI*2 + Math.random()*Math.PI*2;
     const start = angle;
-    const dur = 4200;
+    const dur = (game.phase === 'plus') ? 3000 : 4200;   // 第二弾はテンポよく
     const t0 = performance.now();
     let done = false;
     function finish(){
@@ -441,25 +549,10 @@
       spinning = false;
       spinBtn.disabled = false;
       angle = targetAngle;
-      drawWheel();
       // ポインタ(真上)がどのセグメントか判定（真上基準の相対角）
       const rel = ((-angle) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);
-      const idx = Math.floor(rel / (Math.PI*2/n)) % n;
-      // 金額の割り振り：当たった人が小銭担当。「+1,000円担当」は当たった人の隣から順番に
-      const amounts = names.map(()=>base);
-      const start = coins > 0 ? 1 : 0;
-      for(let j=0;j<plusK;j++) amounts[(idx+start+j)%n] += 1000;
-      amounts[idx] += coins;
-      const winner = names[idx];
-      atariName.textContent = `${winner} さん！`;
-      atariDetail.innerHTML = names.map((nm,i)=>{
-        const marks = [];
-        if(i===idx) marks.push('🎯');
-        if(i===idx && coins>0) marks.push('小銭担当');
-        if(amounts[i] - (i===idx?coins:0) > base) marks.push('+1,000円担当');
-        return `${nm}さん：<b>${yen(amounts[i])}円</b>${marks.length?`（${marks.join('・')}）`:''}`;
-      }).join('<br>');
-      atari.classList.add('show');
+      const segIdx = Math.floor(rel / (Math.PI*2/segCount)) % segCount;
+      handleResult(idxs[segIdx]);
     }
     function frame(t){
       if(done) return;
