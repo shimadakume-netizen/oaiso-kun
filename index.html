@@ -379,8 +379,8 @@
       rouletteSec.classList.remove('show');
       return;
     }
-    per = Math.floor(total/n);
-    rem = total % n;
+    per = Math.floor(total/n/100)*100;   // 一人分は100円単位でキリよく
+    rem = total - per*n;                  // あまりはルーレット行き
     perAmount.textContent = yen(per);
     kekka.classList.add('show');
     if(rem > 0){
