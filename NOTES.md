@@ -22,3 +22,9 @@
 - [ ] ユーザーの見た目確認 → 微調整
 - [ ] デプロイするか確認（GitHub→Vercel。Vercel CLIは表示名「たけし」バグで不可、ダッシュボードImport方式。既存LPと同様にpush自動デプロイにするなら新repo: oaiso-kun）
 - 確認用サーバー: oaiso-kun内で `python -m http.server 8779` → http://localhost:8779
+
+## 素材追加（7/23）
+- wood.jpg: 本物の木目写真を背景に（100% auto repeat-y＋薄暗フィルター。無い時はCSS木目が代役）
+- lantern.png: のれん上に提灯3つ（swayアニメでゆらゆら・切り抜き済み300px）
+- taisho.png: 当たり発表で大将が「へい、おあいそ！🎯」と登場（切り抜き済み480px・箱から-58pxで飛び出す演出）
+- 由来: DLのChatGPT Image 2026年7月23日 17_36〜38（cutout.pyで白背景透明化→縮小）

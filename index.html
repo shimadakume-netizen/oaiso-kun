@@ -27,10 +27,10 @@
     font-family:"Noto Sans JP",sans-serif;
     color:var(--sumi);
     min-height:100svh;
-    /* 木目の壁 */
+    /* 木目の壁（本物の木目写真＋読みやすさの薄暗フィルター。画像が無い時はCSS木目が代役） */
     background:
-      repeating-linear-gradient(90deg, rgba(0,0,0,.09) 0 2px, transparent 2px 90px),
-      repeating-linear-gradient(180deg, rgba(255,255,255,.03) 0 3px, transparent 3px 26px),
+      linear-gradient(180deg, rgba(20,12,6,.35), rgba(20,12,6,.5)),
+      url('wood.jpg') top center / 100% auto repeat-y,
       linear-gradient(180deg,#3d2a1c 0%,#4a3222 40%,#3a2818 100%);
     padding-bottom:60px;
     overflow-x:hidden;
@@ -52,7 +52,15 @@
             mask:linear-gradient(#000 0 0) top/100% calc(100% - 14px) no-repeat,
       radial-gradient(circle at 10% 100%, transparent 12px, #000 13px) bottom/20% 28px repeat-x;
   }
-  .noren .lanterns{font-size:26px;letter-spacing:.4em;margin-bottom:6px;text-shadow:0 0 18px rgba(255,179,71,.8)}
+  .noren .lanterns{display:flex;justify-content:center;align-items:flex-start;gap:30px;margin-bottom:8px}
+  .noren .lanterns img{
+    height:62px;width:auto;transform-origin:top center;
+    animation:sway 3.6s ease-in-out infinite;
+    filter:drop-shadow(0 0 16px rgba(255,179,71,.6));
+  }
+  .noren .lanterns img.l2{height:74px;animation-delay:.6s}
+  .noren .lanterns img.l3{animation-delay:1.2s}
+  @keyframes sway{0%,100%{transform:rotate(3.5deg)}50%{transform:rotate(-3.5deg)}}
   .noren h1{
     color:#f6eedd;
     font-size:clamp(34px,9vw,56px);
@@ -197,7 +205,12 @@
   }
   .atari.show{display:block;animation:atari-in .5s cubic-bezier(.2,1.6,.4,1)}
   @keyframes atari-in{0%{transform:scale(.6) rotate(-4deg);opacity:0}100%{transform:scale(1) rotate(0)}}
-  .atari .omedeto{font-family:"Yuji Syuku",serif;font-size:15px;letter-spacing:.2em;color:var(--shu);margin-bottom:6px}
+  .atari .taisho{
+    width:clamp(96px,24vw,130px);height:auto;display:block;
+    margin:-58px auto 2px;
+    filter:drop-shadow(0 8px 14px rgba(0,0,0,.35));
+  }
+  .atari .omedeto{font-family:"Yuji Syuku",serif;font-size:17px;letter-spacing:.2em;color:var(--shu);margin-bottom:6px}
   .atari .name{font-size:clamp(24px,7vw,32px);font-weight:900;margin-bottom:8px}
   .atari .uchiwake{font-size:13.5px;font-weight:700;line-height:1.9}
   .atari .uchiwake b{color:var(--shu);font-size:17px}
@@ -216,7 +229,11 @@
 
 <!-- のれん -->
 <header class="noren">
-  <div class="lanterns">🏮🏮🏮</div>
+  <div class="lanterns">
+    <img src="lantern.png" alt="" class="l1" onerror="this.outerHTML='🏮'">
+    <img src="lantern.png" alt="" class="l2" onerror="this.outerHTML='🏮'">
+    <img src="lantern.png" alt="" class="l3" onerror="this.outerHTML='🏮'">
+  </div>
   <h1 class="fude">おあいそ君</h1>
   <p>― 居酒屋わりかんルーレット ―</p>
 </header>
@@ -258,7 +275,8 @@
     <button class="btn-spin fude" id="spin">回す！</button>
 
     <div class="atari" id="atari">
-      <p class="omedeto fude">🎯 運命のご指名 🎯</p>
+      <img class="taisho" src="taisho.png" alt="大将" onerror="this.style.display='none'">
+      <p class="omedeto fude">へい、おあいそ！🎯</p>
       <p class="name" id="atariName"></p>
       <p class="uchiwake" id="atariDetail"></p>
     </div>
