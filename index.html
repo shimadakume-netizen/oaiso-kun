@@ -242,16 +242,14 @@
   <!-- 結果 -->
   <section class="kekka" id="kekka" aria-live="polite">
     <p class="title fude">〜 お会計 〜</p>
-    <p class="hitori">お一人さま <b id="perAmount">0</b> 円</p>
-    <div class="hasu" id="hasuBox">
-      端数 <span class="en" id="remAmount">0</span> 円 は…<br>下のルーレットで決めましょう🎯
-    </div>
-    <div class="kiri" id="kiriBox" style="display:none">🍻 キリよく割り切れました！ルーレットの出番なし！</div>
+    <p class="hitori" id="hitoriBox"></p>
+    <div class="hasu" id="hasuBox"></div>
+    <div class="kiri" id="kiriBox" style="display:none">🍻 お札ピッタリで割り切れました！ルーレットの出番なし！</div>
   </section>
 
   <!-- ルーレット -->
   <section class="roulette" id="roulette">
-    <p class="setsumei">端数 <span class="en" id="remAmount2">0</span>円 を払う"運命の一人"を決めます。<br>お名前をどうぞ（空欄なら「◯番さん」になります）</p>
+    <p class="setsumei" id="rouletteDesc"></p>
     <div class="names" id="names"></div>
     <div class="wheel-box">
       <div class="pointer"></div>
@@ -274,10 +272,9 @@
   const totalEl = document.getElementById('total');
   const peopleEl = document.getElementById('people');
   const kekka = document.getElementById('kekka');
-  const perAmount = document.getElementById('perAmount');
-  const remAmount = document.getElementById('remAmount');
-  const remAmount2 = document.getElementById('remAmount2');
+  const hitoriBox = document.getElementById('hitoriBox');
   const hasuBox = document.getElementById('hasuBox');
+  const rouletteDesc = document.getElementById('rouletteDesc');
   const kiriBox = document.getElementById('kiriBox');
   const rouletteSec = document.getElementById('roulette');
   const namesBox = document.getElementById('names');
@@ -289,7 +286,7 @@
   const atariDetail = document.getElementById('atariDetail');
 
   const COLORS = ['#c0392b','#22314e','#2e6e4e','#8a5a2b']; // 朱・紺・深緑・茶
-  let per = 0, rem = 0, angle = 0, spinning = false;
+  let base = 0, plusK = 0, coins = 0, angle = 0, spinning = false;
 
   const yen = n => n.toLocaleString('ja-JP');
 
@@ -379,16 +376,25 @@
       rouletteSec.classList.remove('show');
       return;
     }
-    per = Math.floor(total/n/100)*100;   // 一人分は100円単位でキリよく
-    rem = total - per*n;                  // あまりはルーレット行き
-    perAmount.textContent = yen(per);
+    coins = total % 1000;                          // 小銭ぶん（〜999円）
+    const bills = total - coins;                   // お札で払える部分
+    base  = Math.floor(bills / n / 1000) * 1000;   // 全員の基本額（札だけ）
+    plusK = (bills - base * n) / 1000;             // 「+1,000円担当」の人数
+    if(plusK > 0){
+      hitoriBox.innerHTML = `<b>${yen(base+1000)}</b> 円 × ${plusK}名 ／ <b>${yen(base)}</b> 円 × ${n-plusK}名`;
+    }else{
+      hitoriBox.innerHTML = `お一人さま <b>${yen(base)}</b> 円`;
+    }
     kekka.classList.add('show');
-    if(rem > 0){
-      remAmount.textContent = yen(rem);
-      remAmount2.textContent = yen(rem);
+    if(coins > 0 || plusK > 0){
+      const parts = [];
+      if(plusK > 0) parts.push(`「+1,000円担当」`);
+      if(coins > 0) parts.push(`小銭 <span class="en">${yen(coins)}</span>円 の担当`);
+      hasuBox.innerHTML = `${parts.join(' と ')}は…<br>下のルーレットで一発で決めましょう🎯`;
       hasuBox.style.display = '';
       kiriBox.style.display = 'none';
       rouletteSec.classList.add('show');
+      rouletteDesc.innerHTML = `一回まわせば、<b>全員のお会計が一発で決まります</b>🎯<br>お名前をどうぞ（空欄なら「◯番さん」になります）`;
       renderNames();
       drawWheel();
     }else{
@@ -421,11 +427,20 @@
       // ポインタ(真上)がどのセグメントか判定（真上基準の相対角）
       const rel = ((-angle) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);
       const idx = Math.floor(rel / (Math.PI*2/n)) % n;
+      // 金額の割り振り：当たった人が小銭担当。「+1,000円担当」は当たった人の隣から順番に
+      const amounts = names.map(()=>base);
+      const start = coins > 0 ? 1 : 0;
+      for(let j=0;j<plusK;j++) amounts[(idx+start+j)%n] += 1000;
+      amounts[idx] += coins;
       const winner = names[idx];
       atariName.textContent = `${winner} さん！`;
-      atariDetail.innerHTML =
-        `${winner}さん：<b>${yen(per+rem)}円</b>（端数${yen(rem)}円ぶん、ごちそうさまです🙏）<br>` +
-        `そのほかのみなさん：<b>${yen(per)}円</b> × ${n-1}名`;
+      atariDetail.innerHTML = names.map((nm,i)=>{
+        const marks = [];
+        if(i===idx) marks.push('🎯');
+        if(i===idx && coins>0) marks.push('小銭担当');
+        if(amounts[i] - (i===idx?coins:0) > base) marks.push('+1,000円担当');
+        return `${nm}さん：<b>${yen(amounts[i])}円</b>${marks.length?`（${marks.join('・')}）`:''}`;
+      }).join('<br>');
       atari.classList.add('show');
     }
     function frame(t){
